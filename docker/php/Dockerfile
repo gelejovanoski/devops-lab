@@ -1,0 +1,43 @@
+# =====================================================================
+# base: PHP 8.4 FPM with the extensions the app needs
+# =====================================================================
+FROM php:8.4-fpm AS base
+
+# Match www-data to the host user so files created through the bind mount
+# in development are owned by the developer, not by root.
+ARG UID=1000
+ARG GID=1000
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        libpq-dev \
+        libzip-dev \
+        libicu-dev \
+        unzip \
+    && docker-php-ext-install pdo_pgsql zip intl opcache \
+    && rm -rf /var/lib/apt/lists/*
+
+# Upload limits apply to every stage; Nginx and Laravel validation use the same 20 MB.
+COPY docker/php/conf.d/uploads.ini /usr/local/etc/php/conf.d/uploads.ini
+
+RUN groupmod -o -g ${GID} www-data \
+    && usermod -o -u ${UID} -g www-data www-data \
+    # Composer and Tinker write to the home directory.
+    && chown www-data:www-data /var/www
+
+WORKDIR /var/www/html
+
+# =====================================================================
+# dev: used by compose.yaml, code comes from a bind mount
+# =====================================================================
+FROM base AS dev
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+ENV COMPOSER_HOME=/tmp/composer
+
+COPY --chmod=755 docker/php/entrypoint.sh /usr/local/bin/entrypoint.sh
+
+USER www-data
+
+ENTRYPOINT ["entrypoint.sh"]
+CMD ["php-fpm"]
