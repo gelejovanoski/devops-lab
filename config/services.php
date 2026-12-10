@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'gcs' => [
+        'project_id' => env('GCS_PROJECT_ID'),
+        'bucket' => env('GCS_BUCKET'),
+        // Empty means real Google Cloud Storage.
+        'emulator_host' => env('GCS_EMULATOR_HOST'),
+    ],
 ];
