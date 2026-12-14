@@ -41,3 +41,46 @@ USER www-data
 
 ENTRYPOINT ["entrypoint.sh"]
 CMD ["php-fpm"]
+
+# =====================================================================
+# vendor: installs production dependencies; never shipped itself
+# =====================================================================
+FROM base AS vendor
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+ENV COMPOSER_ALLOW_SUPERUSER=1
+
+# Copy only the lock files first so this layer stays cached until dependencies change.
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction
+
+COPY . .
+RUN composer dump-autoload --optimize --no-dev --no-scripts
+
+# =====================================================================
+# prod: PHP-FPM image with the code baked in (no Composer, no Node)
+# =====================================================================
+FROM base AS prod
+
+COPY docker/php/conf.d/production.ini /usr/local/etc/php/conf.d/production.ini
+COPY --chmod=755 docker/php/entrypoint.sh /usr/local/bin/entrypoint.sh
+
+# Ordered from least to most frequently changed, to keep layers cached.
+COPY --from=vendor --chown=www-data:www-data /var/www/html/vendor ./vendor
+COPY --chown=www-data:www-data . .
+
+USER www-data
+
+# Package discovery was skipped with --no-scripts in the vendor stage.
+RUN php artisan package:discover --ansi
+
+ENTRYPOINT ["entrypoint.sh"]
+CMD ["php-fpm"]
+
+# =====================================================================
+# nginx-prod: Nginx with only the public/ directory
+# =====================================================================
+FROM nginx:stable-alpine AS nginx-prod
+
+COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY --from=prod /var/www/html/public /var/www/html/public
