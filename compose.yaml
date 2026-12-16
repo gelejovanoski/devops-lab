@@ -26,6 +26,18 @@ services:
     depends_on:
       - php
 
+  # Vite dev server with hot module replacement.
+  node:
+    image: node:24-alpine
+    # UID 1000, so generated files belong to the host user.
+    user: node
+    working_dir: /var/www/html
+    command: sh -c "npm install && npm run dev"
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./:/var/www/html
+
   db:
     image: postgres:17-alpine
     environment:

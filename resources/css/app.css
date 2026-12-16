@@ -1,0 +1,23 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.tsx';
+
+@theme {
+    --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+    --color-paper: #1F2347;
+    --color-surface: #272C57;
+    --color-ink: #F2F5FA;
+    --color-muted: #A3AAC8;
+    --color-rule: #353B6B;
+    --color-accent: #1CB5B0;
+}
+
+/* Tailwind v4 no longer sets cursor: pointer on buttons. */
+@layer base {
+    button:not(:disabled),
+    [role='button']:not(:disabled) {
+        cursor: pointer;
+    }
+}
