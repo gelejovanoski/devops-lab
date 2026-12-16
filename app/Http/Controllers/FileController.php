@@ -3,10 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Services\FileStorage;
+use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 
+/**
+ * @tags Files
+ */
 class FileController extends Controller
 {
     // Only types the browser cannot execute are shown inline. HTML or SVG served
@@ -49,6 +53,7 @@ class FileController extends Controller
      *
      * Streams the file. With ?inline=1, images, PDFs and plain text open in the browser.
      */
+    #[QueryParameter('inline', description: 'Show the file in the browser instead of downloading it (images, PDF and plain text only).', type: 'bool', default: false)]
     public function download(Request $request, string $path)
     {
         abort_unless($this->storage->exists($path), 404, 'File not found.');

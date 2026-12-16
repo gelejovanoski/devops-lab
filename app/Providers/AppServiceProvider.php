@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use Google\Auth\Credentials\InsecureCredentials;
 use Google\Cloud\Storage\StorageClient;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -33,6 +35,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Scramble serves /docs/api only in the local environment unless this gate allows it.
+        // The API is public, so its documentation is too (guests included).
+        Gate::define('viewApiDocs', fn (?User $user = null) => true);
     }
 }
