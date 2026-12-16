@@ -58,6 +58,22 @@ COPY . .
 RUN composer dump-autoload --optimize --no-dev --no-scripts
 
 # =====================================================================
+# frontend: builds the React app; Node never reaches the final images
+# =====================================================================
+FROM node:24-alpine AS frontend
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY vite.config.js tsconfig.json ./
+# Blade views are included because Tailwind scans them for class names.
+COPY resources ./resources
+
+RUN npm run build
+
+# =====================================================================
 # prod: PHP-FPM image with the code baked in (no Composer, no Node)
 # =====================================================================
 FROM base AS prod
@@ -68,6 +84,7 @@ COPY --chmod=755 docker/php/entrypoint.sh /usr/local/bin/entrypoint.sh
 # Ordered from least to most frequently changed, to keep layers cached.
 COPY --from=vendor --chown=www-data:www-data /var/www/html/vendor ./vendor
 COPY --chown=www-data:www-data . .
+COPY --from=frontend --chown=www-data:www-data /app/public/build ./public/build
 
 USER www-data
 
