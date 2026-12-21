@@ -3,7 +3,18 @@ name: CI
 on:
   push:
     branches: [main]
+    # Chart, manifests and docs do not end up in the images.
+    paths-ignore:
+      - 'k8s/**'
+      - 'helm/**'
+      - '**.md'
   pull_request:
+    paths-ignore:
+      - 'k8s/**'
+      - 'helm/**'
+      - '**.md'
+  # Manual run from the Actions tab.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -46,3 +57,69 @@ jobs:
 
       - name: Run tests
         run: php artisan test
+
+  build:
+    # Broken code never becomes an image.
+    needs: tests
+    # Images are built only from main (push or manual run), never from pull requests.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    env:
+      IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/devops-lab
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      # The sha- tag ties every image to the exact commit it was built from.
+      - name: Short commit SHA
+        id: vars
+        run: echo "sha=${GITHUB_SHA::7}" >> $GITHUB_OUTPUT
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Buildx is required for the GitHub Actions layer cache.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build and push PHP image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/php/Dockerfile
+          target: prod
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}-php:sha-${{ steps.vars.outputs.sha }}
+            ${{ env.IMAGE_PREFIX }}-php:latest
+          # Avoids extra "unknown/unknown" attestation entries in the package list.
+          provenance: false
+          cache-from: type=gha,scope=php
+          cache-to: type=gha,scope=php,mode=max
+
+      - name: Build and push Nginx image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/php/Dockerfile
+          target: nginx-prod
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}-nginx:sha-${{ steps.vars.outputs.sha }}
+            ${{ env.IMAGE_PREFIX }}-nginx:latest
+          provenance: false
+          # nginx-prod copies public/ from the prod stage, so the PHP cache is reused.
+          cache-from: |
+            type=gha,scope=nginx
+            type=gha,scope=php
+          cache-to: type=gha,scope=nginx,mode=max
