@@ -1,0 +1,6 @@
+# Created once with kubectl, before the Helm chart, because the secrets
+# (ghcr-pull, app-secrets) live here and are managed outside of Git.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: devops-lab

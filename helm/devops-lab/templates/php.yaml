@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: php
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: {{ .Values.php.replicas }}
+  selector:
+    matchLabels:
+      app: php
+  template:
+    metadata:
+      annotations:
+        # Env vars are read only at start-up; a changed ConfigMap triggers a rolling restart.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+      labels:
+        app: php
+    spec:
+      {{- with .Values.image.pullSecret }}
+      imagePullSecrets:
+        - name: {{ . }}
+      {{- end }}
+      containers:
+        - name: php
+          image: "{{ .Values.image.registry }}/devops-lab-php:{{ .Values.image.tag }}"
+          ports:
+            - containerPort: 9000
+          envFrom:
+            - configMapRef:
+                name: app-config
+            - secretRef:
+                name: app-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          # PHP-FPM speaks FastCGI, not HTTP, so a TCP check is the simplest honest probe.
+          readinessProbe:
+            tcpSocket:
+              port: 9000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 9000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  # Nginx reaches PHP-FPM at php:9000.
+  name: php
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: php
+  ports:
+    - port: 9000
+      targetPort: 9000

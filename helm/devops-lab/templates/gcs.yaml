@@ -1,0 +1,93 @@
+# Seed object: fake-gcs-server turns /data/<bucket>/ into a bucket on start-up.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gcs-seed
+  namespace: {{ .Release.Namespace }}
+data:
+  welcome.txt: "Hello from fake-gcs-server in Kubernetes"
+---
+# Uploaded files survive pod restarts.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gcs-data
+  namespace: {{ .Release.Namespace }}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: {{ .Values.storage.gcs }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gcs
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: 1
+  # A ReadWriteOnce volume cannot be mounted by the old and the new pod at once.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: gcs
+  template:
+    metadata:
+      labels:
+        app: gcs
+    spec:
+      containers:
+        - name: gcs
+          image: fsouza/fake-gcs-server:1.56.1
+          args: ["-scheme", "http", "-external-url", "http://gcs:4443"]
+          ports:
+            - containerPort: 4443
+          volumeMounts:
+            # subPath mounts a single file instead of the ConfigMap's symlinked directory,
+            # which the emulator would otherwise import as extra objects.
+            - name: seed
+              mountPath: /data/devops-lab-uploads/welcome.txt
+              subPath: welcome.txt
+              readOnly: true
+            - name: storage
+              mountPath: /storage
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /storage/v1/b
+              port: 4443
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /storage/v1/b
+              port: 4443
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            failureThreshold: 3
+      volumes:
+        - name: seed
+          configMap:
+            name: gcs-seed
+        - name: storage
+          persistentVolumeClaim:
+            claimName: gcs-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  # Matches GCS_EMULATOR_HOST.
+  name: gcs
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: gcs
+  ports:
+    - port: 4443
+      targetPort: 4443

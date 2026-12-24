@@ -1,0 +1,32 @@
+# Runs migrations once per release instead of in every php replica.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    # post-install: on first install the database is created by this same release.
+    "helm.sh/hook": post-install,post-upgrade
+    # A Job spec is immutable: delete the previous one before creating the next.
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  # The database may still be starting on a fresh install.
+  backoffLimit: 10
+  template:
+    spec:
+      # Never: a failed attempt keeps its pod, and its logs, for debugging.
+      restartPolicy: Never
+      {{- with .Values.image.pullSecret }}
+      imagePullSecrets:
+        - name: {{ . }}
+      {{- end }}
+      containers:
+        - name: migrate
+          # Same image as the app, so the migrations match the deployed code.
+          image: "{{ .Values.image.registry }}/devops-lab-php:{{ .Values.image.tag }}"
+          command: ["php", "artisan", "migrate", "--force"]
+          envFrom:
+            - configMapRef:
+                name: app-config
+            - secretRef:
+                name: app-secrets

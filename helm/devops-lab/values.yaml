@@ -1,0 +1,41 @@
+image:
+  registry: ghcr.io/gelejovanoski
+  # Pin a commit tag when deploying, e.g. --set image.tag=sha-1a2b3c4
+  tag: latest
+  # Name of a docker-registry Secret; only needed if the images are private.
+  pullSecret: ""
+
+php:
+  replicas: 2
+nginx:
+  replicas: 2
+
+storage:
+  db: 1Gi
+  gcs: 1Gi
+
+ingress:
+  enabled: true
+  # Traefik ships with k3s/k3d.
+  className: traefik
+
+# Rendered into the app-config ConfigMap. Secrets (APP_KEY, DB_PASSWORD) are not here:
+# they live in the app-secrets Secret, created outside of Git.
+config:
+  APP_NAME: "DevOps Lab"
+  APP_ENV: "production"
+  APP_DEBUG: "false"
+  APP_URL: "http://localhost:8081"
+  # Kubernetes collects container stdout/stderr; there are no log files.
+  LOG_CHANNEL: "stderr"
+  # Works across replicas without shared storage.
+  SESSION_DRIVER: "cookie"
+  CACHE_STORE: "file"
+  DB_CONNECTION: "pgsql"
+  DB_HOST: "db"
+  DB_PORT: "5432"
+  DB_DATABASE: "laravel"
+  DB_USERNAME: "laravel"
+  GCS_PROJECT_ID: "devops-lab"
+  GCS_BUCKET: "devops-lab-uploads"
+  GCS_EMULATOR_HOST: "http://gcs:4443"
