@@ -4,6 +4,8 @@ A small file manager for a Google Cloud Storage bucket, built to practise the fu
 
 The app itself is deliberately simple (upload, list, preview, download, delete) so the focus stays on how it is built, shipped and run.
 
+![File manager UI](docs/images/ui.png)
+
 ![CI](https://github.com/gelejovanoski/devops-lab/actions/workflows/ci.yml/badge.svg)
 
 ## Stack
@@ -18,6 +20,8 @@ The app itself is deliberately simple (upload, list, preview, download, delete) 
 | Kubernetes | k3d (k3s), Helm 4, Traefik Ingress |
 | CI | GitHub Actions, GitHub Container Registry |
 | Tests | PHPUnit feature tests with an in-memory storage fake |
+
+![API documentation](docs/images/api-docs.png)
 
 ## Architecture
 
@@ -94,6 +98,7 @@ kubectl logs -l app=php --tail=50
 ```
 
 If the images are private, create a `docker-registry` secret and pass `--set image.pullSecret=<secret-name>`.
+
 The Kubernetes setup started as plain manifests (Deployments, Services, a StatefulSet and a migration Job applied with `kubectl`) and was then turned into this Helm chart, so the image tag, replicas and configuration live in one `values.yaml`.
 
 ### What the chart contains
@@ -117,6 +122,8 @@ Probes: PHP-FPM is checked over TCP. Nginx readiness goes through the whole chai
 2. **build** (only if the tests pass): builds the `prod` and `nginx-prod` stages and pushes them to GHCR as `sha-<commit>` and `latest`, with a GitHub Actions layer cache.
 
 Changes limited to `helm/`, `k8s/` or Markdown files do not trigger a build. The workflow can also be started by hand from the Actions tab.
+
+![CI pipeline](docs/images/ci.png)
 
 ## Docker images
 
