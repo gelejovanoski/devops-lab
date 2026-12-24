@@ -94,6 +94,7 @@ kubectl logs -l app=php --tail=50
 ```
 
 If the images are private, create a `docker-registry` secret and pass `--set image.pullSecret=<secret-name>`.
+The Kubernetes setup started as plain manifests (Deployments, Services, a StatefulSet and a migration Job applied with `kubectl`) and was then turned into this Helm chart, so the image tag, replicas and configuration live in one `values.yaml`.
 
 ### What the chart contains
 
